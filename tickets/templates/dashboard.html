@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Overview · SupportFlow{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+{% block extra_head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">{{ role|title }} workspace</div>
+        <h1>{% if role == 'customer' %}Your support{% elif role == 'agent' %}Your queue{% elif role == 'team_lead' %}Team overview{% else %}Service overview{% endif %}</h1>
+        <p>{% if role == 'customer' %}Track your requests and follow the conversation.{% else %}A clear view of the support work that needs attention.{% endif %}</p>
+    </div>
+    <a class="button" href="{% url 'create_ticket' %}">＋ Create ticket</a>
+</div>
+<section class="stats-grid" aria-label="Ticket statistics">
+    {% if role == 'customer' %}
+    <article class="card stat-card"><div class="stat-top">My tickets <span class="stat-icon">▤</span></div><div class="stat-value">{{ total_count }}</div><div class="stat-caption">All requests you have submitted</div></article>
+    <article class="card stat-card"><div class="stat-top">Needs attention <span class="stat-icon">◷</span></div><div class="stat-value">{{ open_count }}</div><div class="stat-caption">Not yet resolved or closed</div></article>
+    <article class="card stat-card"><div class="stat-top">Resolved <span class="stat-icon">✓</span></div><div class="stat-value">{{ resolved_count }}</div><div class="stat-caption">Requests marked resolved</div></article>
+    {% elif role == 'agent' %}
+    <article class="card stat-card"><div class="stat-top">Assigned to me <span class="stat-icon">▤</span></div><div class="stat-value">{{ assigned_count }}</div><div class="stat-caption">Tickets in your queue</div></article>
+    <article class="card stat-card"><div class="stat-top">Active workload <span class="stat-icon">◷</span></div><div class="stat-value">{{ workload }}</div><div class="stat-caption">Open, assigned, or in progress</div></article>
+    <article class="card stat-card"><div class="stat-top">Pending customer <span class="stat-icon">…</span></div><div class="stat-value">{{ pending_count }}</div><div class="stat-caption">Waiting for a customer reply</div></article>
+    <article class="card stat-card"><div class="stat-top">High priority <span class="stat-icon">↑</span></div><div class="stat-value">{{ high_priority_count }}</div><div class="stat-caption">High and urgent tickets</div></article>
+    {% elif role == 'team_lead' %}
+    <article class="card stat-card"><div class="stat-top">Team tickets <span class="stat-icon">▤</span></div><div class="stat-value">{{ open_count }}</div><div class="stat-caption">Active tickets across your teams</div></article>
+    <article class="card stat-card"><div class="stat-top">Unassigned <span class="stat-icon">◉</span></div><div class="stat-value">{{ unassigned_count }}</div><div class="stat-caption">Tickets needing an owner</div></article>
+    <article class="card stat-card"><div class="stat-top">SLA breaches <span class="stat-icon">!</span></div><div class="stat-value">{{ sla_breaches }}</div><div class="stat-caption">Active tickets beyond deadline</div></article>
+    <article class="card stat-card"><div class="stat-top">Teams <span class="stat-icon">♙</span></div><div class="stat-value">{{ team_count }}</div><div class="stat-caption">Teams you lead</div></article>
+    {% else %}
+    <article class="card stat-card"><div class="stat-top">Total tickets <span class="stat-icon">▤</span></div><div class="stat-value">{{ total_count }}</div><div class="stat-caption">All support requests</div></article>
+    <article class="card stat-card"><div class="stat-top">Active tickets <span class="stat-icon">◷</span></div><div class="stat-value">{{ open_count }}</div><div class="stat-caption">Open, assigned, or pending</div></article>
+    <article class="card stat-card"><div class="stat-top">Resolved <span class="stat-icon">✓</span></div><div class="stat-value">{{ resolved_count }}</div><div class="stat-caption">Marked resolved</div></article>
+    <article class="card stat-card"><div class="stat-top">People <span class="stat-icon">♙</span></div><div class="stat-value">{{ user_count }}</div><div class="stat-caption">{{ agent_count }} support agents and leads</div></article>
+    {% endif %}
+</section>
+
+{% if role == 'admin' or role == 'team_lead' %}
+<section class="chart-grid">
+    {% if role == 'admin' %}
+    <article class="card chart-card"><h2>Tickets by priority</h2><canvas id="priority-chart" aria-label="Ticket counts by priority"></canvas></article>
+    <article class="card chart-card"><h2>Monthly ticket volume</h2><canvas id="monthly-chart" aria-label="Monthly ticket volume"></canvas></article>
+    <article class="card chart-card"><h2>Tickets by category</h2><canvas id="category-chart" aria-label="Ticket counts by category"></canvas></article>
+    <article class="card chart-card"><h2>Resolution performance</h2><div class="stat-value">{% if average_resolution_hours != None %}{{ average_resolution_hours }}h{% else %}—{% endif %}</div><p class="muted">Average time from creation to resolution, based on resolved tickets.</p></article>
+    {% else %}
+    <article class="card section-card"><div class="section-head"><div><h2>Agent workload</h2><p>Active tickets assigned within your teams</p></div></div><div class="table-wrap"><table><thead><tr><th>Agent</th><th>Active tickets</th></tr></thead><tbody>{% for agent in agent_workload %}<tr><td>{{ agent.get_full_name|default:agent.username }}</td><td>{{ agent.active_tickets }}</td></tr>{% empty %}<tr><td colspan="2" class="empty-state">No team members yet.</td></tr>{% endfor %}</tbody></table></div></article>
+    {% endif %}
+</section>
+{% endif %}
+
+<section class="card section-card">
+    <div class="section-head"><div><h2>{% if role == 'customer' %}Your recent tickets{% elif role == 'agent' %}Recently updated{% else %}Recent activity{% endif %}</h2><p>Latest requests visible to your account</p></div><a class="topbar-link" href="{% url 'tickets' %}">View all tickets →</a></div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Ticket</th><th>Status</th><th>Priority</th><th>{% if role == 'customer' %}Team{% else %}Requester{% endif %}</th><th>Updated</th></tr></thead>
+        <tbody>
+        {% for ticket in recent_tickets %}
+        <tr>
+            <td><a class="ticket-title" href="{% url 'ticket_detail' ticket.pk %}"><span class="ticket-id">{{ ticket.ticket_number }}</span>{{ ticket.title }}</a></td>
+            <td><span class="badge status-{{ ticket.status|slugify }}">{{ ticket.status }}</span></td>
+            <td><span class="badge priority-{{ ticket.priority|slugify }}">{{ ticket.priority }}</span></td>
+            <td>{% if role == 'customer' %}{{ ticket.assigned_team.name|default:"Not assigned" }}{% else %}{{ ticket.created_by.get_full_name|default:ticket.created_by.username }}{% endif %}</td>
+            <td class="muted">{{ ticket.updated_at|timesince }} ago</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5"><div class="empty-state"><div class="empty-icon">✦</div><strong>No tickets yet</strong><p>When a support request is created, it will appear here.</p><a class="button button-secondary" href="{% url 'create_ticket' %}">Create your first ticket</a></div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% if role == 'admin' %}
+{{ priority_chart|json_script:"priority-data" }}
+{{ category_chart|json_script:"category-data" }}
+{{ monthly_chart|json_script:"monthly-data" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (!window.Chart) return;
+    var priority = JSON.parse(document.getElementById("priority-data").textContent);
+    var categories = JSON.parse(document.getElementById("category-data").textContent);
+    var monthly = JSON.parse(document.getElementById("monthly-data").textContent);
+    var colors = ["#6865dd", "#28a477", "#e4a834", "#dd6570"];
+    new Chart(document.getElementById("priority-chart"), {type:"doughnut",data:{labels:priority.map(function(x){return x.priority;}),datasets:[{data:priority.map(function(x){return x.total;}),backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+    new Chart(document.getElementById("category-chart"), {type:"bar",data:{labels:categories.map(function(x){return x.category__name || "Uncategorized";}),datasets:[{label:"Tickets",data:categories.map(function(x){return x.total;}),backgroundColor:"#706de0",borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+    new Chart(document.getElementById("monthly-chart"), {type:"line",data:{labels:monthly.map(function(x){return x.label;}),datasets:[{label:"Tickets",data:monthly.map(function(x){return x.total;}),borderColor:"#5b58d5",backgroundColor:"#eeedff",fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+});
+</script>
+{% endif %}
+{% endblock %}

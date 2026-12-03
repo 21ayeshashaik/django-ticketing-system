@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Analytics · SupportFlow{% endblock %}
+{% block breadcrumb %}Analytics{% endblock %}
+{% block extra_head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Reporting</div><h1>Support analytics</h1><p>{% if role == 'team_lead' %}Metrics are limited to your teams.{% else %}System-wide ticket trends and service performance.{% endif %}</p></div></div>
+<div class="stats-grid">
+    <article class="card stat-card"><div class="stat-top">Tickets <span class="stat-icon">▤</span></div><div class="stat-value">{{ total_count }}</div><div class="stat-caption">Within your reporting scope</div></article>
+    <article class="card stat-card"><div class="stat-top">Active <span class="stat-icon">◷</span></div><div class="stat-value">{{ open_count }}</div><div class="stat-caption">Not resolved or closed</div></article>
+    <article class="card stat-card"><div class="stat-top">Resolved <span class="stat-icon">✓</span></div><div class="stat-value">{{ resolved_count }}</div><div class="stat-caption">Resolved tickets</div></article>
+    <article class="card stat-card"><div class="stat-top">Avg. resolution <span class="stat-icon">◴</span></div><div class="stat-value">{% if average_resolution_hours != None %}{{ average_resolution_hours }}h{% else %}—{% endif %}</div><div class="stat-caption">Creation to resolution</div></article>
+    <article class="card stat-card"><div class="stat-top">First response <span class="stat-icon">↗</span></div><div class="stat-value">{% if average_first_response_minutes != None %}{{ average_first_response_minutes }}m{% else %}—{% endif %}</div><div class="stat-caption">Average time to first staff reply</div></article>
+    <article class="card stat-card"><div class="stat-top">SLA compliance <span class="stat-icon">✓</span></div><div class="stat-value">{% if sla_compliance != None %}{{ sla_compliance }}%{% else %}—{% endif %}</div><div class="stat-caption">Resolved within configured SLA</div></article>
+</div>
+{% if role == 'admin' %}
+<div class="chart-grid">
+    <section class="card chart-card"><h2>Priority distribution</h2><canvas id="priority-chart" aria-label="Tickets by priority"></canvas></section>
+    <section class="card chart-card"><h2>Ticket volume over time</h2><canvas id="monthly-chart" aria-label="Monthly ticket volume"></canvas></section>
+    <section class="card chart-card"><h2>Category distribution</h2><canvas id="category-chart" aria-label="Tickets by category"></canvas></section>
+</div>
+{{ priority_chart|json_script:"priority-data" }}{{ category_chart|json_script:"category-data" }}{{ monthly_chart|json_script:"monthly-data" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (!window.Chart) return;
+    var priority = JSON.parse(document.getElementById("priority-data").textContent);
+    var categories = JSON.parse(document.getElementById("category-data").textContent);
+    var monthly = JSON.parse(document.getElementById("monthly-data").textContent);
+    var colors = ["#6865dd", "#28a477", "#e4a834", "#dd6570"];
+    new Chart(document.getElementById("priority-chart"), {type:"doughnut",data:{labels:priority.map(function(x){return x.priority;}),datasets:[{data:priority.map(function(x){return x.total;}),backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+    new Chart(document.getElementById("category-chart"), {type:"bar",data:{labels:categories.map(function(x){return x.category__name || "Uncategorized";}),datasets:[{label:"Tickets",data:categories.map(function(x){return x.total;}),backgroundColor:"#706de0",borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+    new Chart(document.getElementById("monthly-chart"), {type:"line",data:{labels:monthly.map(function(x){return x.label;}),datasets:[{label:"Tickets",data:monthly.map(function(x){return x.total;}),borderColor:"#5b58d5",backgroundColor:"#eeedff",fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+});
+</script>
+{% endif %}
+{% if role == 'team_lead' %}
+<section class="card section-card"><div class="section-head"><div><h2>Agent workload</h2><p>Current active tickets by team member</p></div></div><div class="table-wrap"><table><thead><tr><th>Agent</th><th>Active tickets</th></tr></thead><tbody>{% for agent in agent_workload %}<tr><td>{{ agent.get_full_name|default:agent.username }}</td><td>{{ agent.active_tickets }}</td></tr>{% empty %}<tr><td colspan="2" class="empty-state">No team members to report.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+{% endblock %}

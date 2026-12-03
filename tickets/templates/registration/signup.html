@@ -1,33 +1,17 @@
 {% extends 'base.html' %}
-
-{% block title %}Sign Up | TicketFlow{% endblock %}
-
-{% block content %}
-<div style="max-width: 400px; margin: 2rem auto;">
-    <h1
-        style="text-align: center; margin-bottom: 2rem; background: linear-gradient(to right, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-        TicketFlow</h1>
-    <div class="content-card" style="padding: 2.5rem;">
-        <h2 style="text-align: center; margin-bottom: 1.5rem;">Create Account</h2>
-        <form method="post">
+{% block title %}Create account · SupportFlow{% endblock %}
+{% block auth_content %}
+<div class="auth-layout">
+    <aside class="auth-aside"><a class="brand" href="{% url 'signup' %}"><span class="brand-mark">S</span> SupportFlow</a><div><h1>Better support starts with a conversation.</h1><p>Create an account to submit and track your requests in one place.</p></div><small style="color:#8793a8">Customer support, thoughtfully organized.</small></aside>
+    <main class="auth-main"><section class="auth-card">
+        <div class="eyebrow">Get started</div><h2>Create your account</h2><p>Customer accounts are created with limited, private access.</p>
+        {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
+        <form method="post" class="form-grid" novalidate>
             {% csrf_token %}
-            {% for field in form %}
-            <div class="form-group">
-                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.errors %}
-                <div style="color: #ef4444; font-size: 0.75rem; margin-top: 0.25rem;">
-                    {{ field.errors }}
-                </div>
-                {% endif %}
-            </div>
-            {% endfor %}
-            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.8rem;">Register</button>
+            {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}{% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+            <button type="submit" class="button">Create account</button>
         </form>
-        <p style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.875rem;">
-            Already have an account? <a href="{% url 'login' %}"
-                style="color: var(--primary); text-decoration: none; font-weight: 500;">Login</a>
-        </p>
-    </div>
+        <div class="auth-footer">Already have an account? <a href="{% url 'login' %}">Sign in</a></div>
+    </section></main>
 </div>
 {% endblock %}

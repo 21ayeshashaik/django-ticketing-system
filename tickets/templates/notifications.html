@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Notifications · SupportFlow{% endblock %}
+{% block breadcrumb %}Notifications{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Inbox</div><h1>Notifications</h1><p>Ticket updates and service deadline alerts for your account.</p></div></div>
+<section class="card section-card"><div class="table-wrap"><table><thead><tr><th>Update</th><th>Received</th><th>State</th><th></th></tr></thead><tbody>
+{% for notification in page_obj %}
+<tr><td><strong>{{ notification.message }}</strong><div class="ticket-id">{{ notification.event_type|cut:"."|title }}</div></td><td class="muted">{{ notification.created_at|timesince }} ago</td><td>{% if notification.is_read %}<span class="role-chip">Read</span>{% else %}<span class="badge status-assigned">Unread</span>{% endif %}</td><td>{% if not notification.is_read %}<form method="post" action="{% url 'notification_read' notification.pk %}">{% csrf_token %}<button class="button button-secondary button-small" type="submit">{% if notification.ticket_id %}Open ticket{% else %}Mark read{% endif %}</button></form>{% elif notification.ticket_id %}<a class="topbar-link" href="{% url 'ticket_detail' notification.ticket_id %}">View ticket →</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">♧</div><strong>All caught up</strong><p>New ticket updates will show up here.</p></div></td></tr>{% endfor %}
+</tbody></table></div>
+<div class="pagination"><span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span><div class="pagination-links">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</div></div></section>
+{% endblock %}

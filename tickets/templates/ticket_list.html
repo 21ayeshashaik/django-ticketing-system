@@ -1,114 +1,49 @@
 {% extends 'base.html' %}
-
-{% block title %}Dashboard | TicketFlow{% endblock %}
-
+{% block title %}Tickets · SupportFlow{% endblock %}
+{% block breadcrumb %}Tickets{% endblock %}
 {% block content %}
-<!-- Dashboard Header -->
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-    <div>
-        <h2 style="margin-bottom: 0.25rem;">Support Dashboard</h2>
-        <p style="color: var(--text-muted); font-size: 0.9rem;">Overview of all support requests and their status.</p>
-    </div>
-    <a href="{% url 'create_ticket' %}" class="btn btn-primary" style="height: fit-content;">+ New Ticket</a>
+<div class="page-heading">
+    <div><div class="eyebrow">Support queue</div><h1>{% if show_staff_filters %}Tickets{% else %}Your tickets{% endif %}</h1><p>Search and filter the requests available to your account.</p></div>
+    <a class="button" href="{% url 'create_ticket' %}">＋ Create ticket</a>
 </div>
-
-<!-- Stats Grill -->
-<div
-    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
-    <div
-        style="background: white; padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-        <p
-            style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; font-weight: 600; margin-bottom: 0.5rem;">
-            Total Tickets</p>
-        <p style="font-size: 2rem; font-weight: 700;">{{ stats.total }}</p>
+<section class="card section-card">
+    <form class="filters" method="get" action="{% url 'tickets' %}">
+        <input class="search-input" type="search" name="q" value="{{ filters.q|default:'' }}" placeholder="Search ticket number, title, or description" aria-label="Search tickets">
+        <select name="status" aria-label="Filter by status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="priority" aria-label="Filter by priority"><option value="">All priorities</option>{% for value,label in priorities %}<option value="{{ value }}" {% if filters.priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="category" aria-label="Filter by category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.id }}" {% if filters.category == category.id|stringformat:'s' %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select>
+        {% if show_staff_filters %}
+        <select name="agent" aria-label="Filter by agent"><option value="">All agents</option>{% for agent in agents %}<option value="{{ agent.id }}" {% if filters.agent == agent.id|stringformat:'s' %}selected{% endif %}>{{ agent.get_full_name|default:agent.username }}</option>{% endfor %}</select>
+        {% endif %}
+        <select name="sort" aria-label="Sort tickets"><option value="updated" {% if filters.sort == 'updated' or not filters.sort %}selected{% endif %}>Recently updated</option><option value="created" {% if filters.sort == 'created' %}selected{% endif %}>Newest created</option><option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest created</option><option value="priority" {% if filters.sort == 'priority' %}selected{% endif %}>Priority</option></select>
+        <button class="button button-small" type="submit">Apply filters</button>
+        <a class="button button-secondary button-small" href="{% url 'tickets' %}">Reset</a>
+    </form>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Ticket</th><th>Status</th><th>Priority</th><th>Requester</th><th>Assigned to</th><th>Updated</th></tr></thead>
+            <tbody>
+            {% for ticket in tickets %}
+            <tr>
+                <td><a href="{% url 'ticket_detail' ticket.pk %}" class="ticket-title"><span class="ticket-id">{{ ticket.ticket_number }}</span>{{ ticket.title }}</a></td>
+                <td><span class="badge status-{{ ticket.status|slugify }}">{{ ticket.status }}</span></td>
+                <td><span class="badge priority-{{ ticket.priority|slugify }}">{{ ticket.priority }}</span></td>
+                <td>{{ ticket.created_by.get_full_name|default:ticket.created_by.username }}</td>
+                <td>{% if ticket.assigned_agent %}{{ ticket.assigned_agent.get_full_name|default:ticket.assigned_agent.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+                <td class="muted">{{ ticket.updated_at|date:"M j, Y · H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">⌕</div><strong>No matching tickets</strong><p>Try clearing a filter or search for something else.</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
-    <div
-        style="background: white; padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-        <p
-            style="color: #6366f1; font-size: 0.8rem; text-transform: uppercase; font-weight: 600; margin-bottom: 0.5rem;">
-            Open</p>
-        <p style="font-size: 2rem; font-weight: 700;">{{ stats.open }}</p>
+    <div class="pagination">
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} tickets</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}
+            {% if page_obj.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+        </div>
     </div>
-    <div
-        style="background: white; padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-        <p
-            style="color: #f59e0b; font-size: 0.8rem; text-transform: uppercase; font-weight: 600; margin-bottom: 0.5rem;">
-            In Progress</p>
-        <p style="font-size: 2rem; font-weight: 700;">{{ stats.in_progress }}</p>
-    </div>
-    <div
-        style="background: white; padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-        <p
-            style="color: #10b981; font-size: 0.8rem; text-transform: uppercase; font-weight: 600; margin-bottom: 0.5rem;">
-            Resolved</p>
-        <p style="font-size: 2rem; font-weight: 700;">{{ stats.resolved }}</p>
-    </div>
-</div>
-
-<!-- Filters -->
-<form method="get" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: flex-end; flex-wrap: wrap;">
-    <div style="flex: 1; min-width: 250px;">
-        <label
-            style="display: block; font-size: 0.75rem; margin-bottom: 0.4rem; color: var(--text-muted);">Search</label>
-        <input type="text" name="q" placeholder="Ticket title or description..."
-            value="{{ current_filters.q|default:'' }}" style="padding: 0.5rem 0.8rem;">
-    </div>
-    <div>
-        <label
-            style="display: block; font-size: 0.75rem; margin-bottom: 0.4rem; color: var(--text-muted);">Status</label>
-        <select name="status" style="padding: 0.5rem 0.8rem;">
-            <option value="">All Statuses</option>
-            <option value="Open" {% if current_filters.status == 'Open' %}selected{% endif %}>Open</option>
-            <option value="In Progress" {% if current_filters.status == 'In Progress' %}selected{% endif %}>In Progress
-            </option>
-            <option value="Resolved" {% if current_filters.status == 'Resolved' %}selected{% endif %}>Resolved</option>
-        </select>
-    </div>
-    <div>
-        <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1.2rem;">Filter</button>
-        <a href="{% url 'tickets' %}" class="btn"
-            style="padding: 0.5rem 1.2rem; background: #e2e8f0; color: #475569;">Reset</a>
-    </div>
-</form>
-
-<table>
-    <thead>
-        <tr>
-            <th>Title</th>
-            <th>Status</th>
-            <th>Priority</th>
-            <th>Owner</th>
-            <th>Created At</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for ticket in tickets %}
-        <tr style="cursor: pointer;" data-url="{% url 'ticket_detail' ticket.pk %}"
-            onclick="window.location.href=this.dataset.url;">
-            <td style="font-weight: 600; color: var(--primary);">{{ ticket.title }}</td>
-            <td>
-                <span class="badge" style="background: #e2e8f0; color: #475569;">
-                    {{ ticket.status }}
-                </span>
-            </td>
-            <td>
-                <span class="badge badge-{{ ticket.priority|lower }}">
-                    {{ ticket.priority }}
-                </span>
-            </td>
-            <td style="font-size: 0.875rem;">{{ ticket.created_by.username }}</td>
-            <td style="color: var(--text-muted); font-size: 0.875rem;">
-                {{ ticket.created_at|date:"M d, Y" }}
-            </td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-muted);">
-                <div style="font-size: 2rem; margin-bottom: 1rem;">🔍</div>
-                <p>No tickets matching your search were found.</p>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+</section>
 {% endblock %}

@@ -1,32 +1,22 @@
 {% extends 'base.html' %}
-
-{% block title %}Create Ticket | TicketFlow{% endblock %}
-
+{% block title %}Create ticket · SupportFlow{% endblock %}
+{% block breadcrumb %}Create ticket{% endblock %}
 {% block content %}
-<div style="max-width: 600px;">
-    <h2>Create New Support Ticket</h2>
-    <p style="color: var(--text-muted); margin-bottom: 2rem;">Fill out the details below to submit a new support
-        request.</p>
-
-    <form method="post">
+<div class="page-heading"><div><div class="eyebrow">New request</div><h1>How can we help?</h1><p>Share a few details so our team can route your request quickly.</p></div></div>
+<section class="card form-card">
+    <form method="post" enctype="multipart/form-data" class="form-grid" novalidate>
         {% csrf_token %}
-
+        {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
         {% for field in form %}
-        <div class="form-group">
+        <div class="field">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
-            {% if field.errors %}
-            <div style="color: #ef4444; font-size: 0.75rem; margin-top: 0.25rem;">
-                {{ field.errors }}
-            </div>
-            {% endif %}
+            {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}
         </div>
         {% endfor %}
-
-        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
-            <button type="submit" class="btn btn-primary">Submit Ticket</button>
-            <a href="{% url 'tickets' %}" class="btn" style="background: #e2e8f0; color: #475569;">Cancel</a>
-        </div>
+        <p class="help-text">Attachments: PDF, PNG, JPG, JPEG, or TXT · 10 MB maximum.</p>
+        <div style="display:flex;gap:9px"><button class="button" type="submit">Submit ticket</button><a class="button button-secondary" href="{% url 'tickets' %}">Cancel</a></div>
     </form>
-</div>
+</section>
 {% endblock %}

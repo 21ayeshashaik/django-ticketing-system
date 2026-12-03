@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Profile settings · SupportFlow{% endblock %}
+{% block breadcrumb %}Profile & settings{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Account</div><h1>Profile & settings</h1><p>Manage your personal information and security.</p></div></div>
+<div class="detail-grid">
+    <section class="card form-card"><h2 style="margin-top:0">Personal information</h2><form method="post" class="form-grid">{% csrf_token %}
+        {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+        <button class="button" type="submit">Save profile</button>
+    </form></section>
+    <aside class="card detail-card stack"><div><div class="eyebrow">Access</div><h2 style="margin:0 0 12px">{{ user.profile.get_role_display }}</h2><p class="muted">Your role controls which tickets and management tools are available to you.</p></div><hr class="divider"><div><strong>Security</strong><p class="muted">Use a unique password and update it if you suspect your account may be at risk.</p><a class="button button-secondary" href="{% url 'password_change' %}">Change password</a></div></aside>
+</div>
+{% endblock %}

@@ -1,99 +1,80 @@
 {% extends 'base.html' %}
-
-{% block title %}Ticket #{{ ticket.id }} | TicketFlow{% endblock %}
-
+{% block title %}{{ ticket.ticket_number }} · SupportFlow{% endblock %}
+{% block breadcrumb %}{{ ticket.ticket_number }}{% endblock %}
 {% block content %}
-<div style="margin-bottom: 2rem;">
-    <a href="{% url 'tickets' %}" style="text-decoration: none; color: var(--text-muted); font-size: 0.875rem;">&larr;
-        Back to Dashboard</a>
+<div class="page-heading">
+    <div><a class="muted" href="{% url 'tickets' %}">← Back to tickets</a><div class="eyebrow" style="margin-top:13px">{{ ticket.ticket_number }} · Opened {{ ticket.created_at|date:"M j, Y" }}</div><h1>{{ ticket.title }}</h1></div>
+    {% if can_edit %}<a class="button button-secondary" href="{% url 'ticket_edit' ticket.pk %}">Edit details</a>{% endif %}
 </div>
-
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem;">
-    <!-- Left Column: Details -->
-    <div>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;">
-            <h1>{{ ticket.title }}</h1>
-            <span class="badge badge-{{ ticket.priority|lower }}" style="font-size: 1rem; padding: 0.4rem 1.2rem;">
-                {{ ticket.priority }} Priority
-            </span>
-        </div>
-
-        <div
-            style="background: #f1f5f9; padding: 1.5rem; border-radius: 0.75rem; margin-bottom: 2.5rem; min-height: 200px;">
-            <p style="white-space: pre-wrap; line-height: 1.6; color: var(--text-main);">{{ ticket.description }}</p>
-        </div>
-
-        <!-- Comments Section -->
-        <div>
-            <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
-                Comments <span style="font-weight: 400; font-size: 0.9rem; color: var(--text-muted);">({{ comments.count
-                    }})</span>
-            </h3>
-
-            <form method="post" style="margin-bottom: 2.5rem;">
-                {% csrf_token %}
-                <div class="form-group">
-                    {{ form.content }}
-                </div>
-                <button type="submit" class="btn btn-primary">Post Comment</button>
-            </form>
-
-            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+<div class="detail-grid">
+    <div class="stack">
+        <section class="card detail-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                <span class="badge status-{{ ticket.status|slugify }}">{{ ticket.status }}</span>
+                <span class="badge priority-{{ ticket.priority|slugify }}">{{ ticket.priority }} priority</span>
+                {% if ticket.category %}<span class="role-chip">{{ ticket.category.name }}</span>{% endif %}
+                {% if sla_overdue %}<span class="badge priority-urgent">SLA breached</span>{% endif %}
+            </div>
+            <div class="description">{{ ticket.description }}</div>
+            {% if ticket.attachments.all %}
+            <hr class="divider">
+            <strong>Attachments</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:10px">
+                {% for attachment in ticket.attachments.all %}<a class="button button-secondary button-small" href="{% url 'attachment_download' attachment.pk %}">↧ {{ attachment.original_name }} · {{ attachment.size|filesizeformat }}</a>{% endfor %}
+            </div>
+            {% endif %}
+        </section>
+        <section class="card section-card">
+            <div class="section-head"><div><h2>Conversation</h2><p>Replies and activity on this support request</p></div></div>
+            <div class="timeline">
                 {% for comment in comments %}
-                <div style="border-left: 3px solid var(--primary); padding-left: 1rem; background: #fff;">
-                    <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
-                        <span style="font-weight: 600; font-size: 0.9rem;">{{ comment.author.username }}</span>
-                        <span style="color: var(--text-muted); font-size: 0.75rem;">&bull; {{
-                            comment.created_at|timesince }} ago</span>
-                    </div>
-                    <p style="font-size: 0.95rem; line-height: 1.5;">{{ comment.content }}</p>
-                </div>
-                {% empty %}
-                <p
-                    style="color: var(--text-muted); text-align: center; padding: 2rem; border: 1px dashed var(--border); border-radius: 0.75rem;">
-                    No comments yet. Be the first to start the discussion!</p>
+                <article class="timeline-item">
+                    <div class="timeline-meta"><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong> · {{ comment.created_at|date:"M j, Y · H:i" }}{% if comment.is_internal %} · <span class="badge priority-medium">Internal note</span>{% endif %}</div>
+                    <div class="timeline-content">{{ comment.content|linebreaksbr }}</div>
+                    {% for attachment in comment.attachments.all %}<p><a class="topbar-link" href="{% url 'attachment_download' attachment.pk %}">↧ {{ attachment.original_name }} · {{ attachment.size|filesizeformat }}</a></p>{% endfor %}
+                </article>
+                {% empty %}<div class="empty-state">No replies yet. Add the first update below.</div>{% endfor %}
+            </div>
+        </section>
+        <section class="card detail-card">
+            <h2 style="margin:0 0 16px;font-size:15px">Add an update</h2>
+            <form method="post" enctype="multipart/form-data" class="form-grid">
+                {% csrf_token %}<input type="hidden" name="action" value="comment">
+                {% for field in form %}
+                <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}</div>
                 {% endfor %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Right Column: Sidebar -->
-    <div>
-        <div class="content-card" style="position: sticky; top: 2rem; padding: 1.5rem; background: #fafafa;">
-            <h4 style="margin-bottom: 1rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-muted);">
-                Status Management</h4>
-            <div style="margin-bottom: 1.5rem;">
-                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">Current Status</p>
-                <span class="badge"
-                    style="background: #e2e8f0; color: #475569; font-size: 0.9rem; display: block; text-align: center; padding: 0.5rem;">
-                    {{ ticket.status }}
-                </span>
-            </div>
-
-            <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="update_status" value="1">
-                <div class="form-group">
-                    <label style="font-size: 0.75rem;">Change Status To:</label>
-                    <select name="status" style="width: 100%;">
-                        <option value="Open" {% if ticket.status=='Open' %}selected{% endif %}>Open</option>
-                        <option value="In Progress" {% if ticket.status=='In Progress' %}selected{% endif %}>In Progress
-                        </option>
-                        <option value="Resolved" {% if ticket.status=='Resolved' %}selected{% endif %}>Resolved</option>
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Update Status</button>
+                {% if form.is_internal %}<div class="help-text">Internal notes are visible only to support staff.</div>{% endif %}
+                <div><button class="button" type="submit">{% if form.is_internal %}Post update{% else %}Send reply{% endif %}</button></div>
             </form>
-
-            <hr style="border: 0; border-top: 1px solid var(--border); margin: 1.5rem 0;">
-
-            <div style="font-size: 0.85rem;">
-                <p style="margin-bottom: 0.5rem;"><strong style="color: var(--text-muted);">Reported By:</strong><br>{{
-                    ticket.created_by.username }}</p>
-                <p><strong style="color: var(--text-muted);">Created:</strong><br>{{ ticket.created_at|date:"F d, Y P"
-                    }}</p>
+        </section>
+        <section class="card section-card">
+            <div class="section-head"><div><h2>Activity history</h2><p>Recent ticket changes</p></div></div>
+            <div class="timeline">
+                {% for item in history %}<div class="timeline-item"><div class="timeline-meta">{{ item.actor.get_full_name|default:item.actor.username }} · {{ item.created_at|date:"M j, Y · H:i" }}</div><div class="timeline-content">{% if item.action == 'status_changed' %}Status changed{% elif item.action == 'priority_changed' %}Priority changed{% elif item.action == 'comment_added' %}Reply added{% elif item.action == 'internal_note' %}Internal note added{% elif item.action == 'details_updated' %}Ticket details updated{% elif item.action == 'created' %}Ticket created{% elif item.action == 'assigned' %}Assignment updated{% else %}{{ item.action|title }}{% endif %}</div></div>{% empty %}<div class="empty-state">No activity recorded yet.</div>{% endfor %}
             </div>
-        </div>
+        </section>
     </div>
+    <aside class="stack">
+        <section class="card detail-card stack">
+            <div><div class="eyebrow">Ticket status</div><span class="badge status-{{ ticket.status|slugify }}">{{ ticket.status }}</span></div>
+            {% if staff %}
+            <form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="status"><div class="field"><label for="status">Update status</label><select name="status" id="status">{% for value,label in status_choices %}<option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><button class="button button-secondary" type="submit">Save status</button></form>
+            <form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="priority"><div class="field"><label for="priority">Priority</label><select name="priority" id="priority">{% for value,label in priority_choices %}<option value="{{ value }}" {% if ticket.priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><button class="button button-secondary" type="submit">Save priority</button></form>
+            <hr class="divider">
+            {% if can_assign %}<form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="assign">{% for field in assignment_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}<button class="button button-secondary" type="submit">Update assignment</button></form>{% endif %}
+            {% elif can_reopen %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="button button-secondary" type="submit">Reopen ticket</button></form>
+            {% endif %}
+            <hr class="divider">
+            <div class="stack" style="gap:9px">
+                <div><span class="muted">Requester</span><br><strong>{{ ticket.created_by.get_full_name|default:ticket.created_by.username }}</strong></div>
+                <div><span class="muted">Assigned agent</span><br><strong>{% if ticket.assigned_agent %}{{ ticket.assigned_agent.get_full_name|default:ticket.assigned_agent.username }}{% else %}Unassigned{% endif %}</strong></div>
+                <div><span class="muted">Team</span><br><strong>{{ ticket.assigned_team.name|default:"Not assigned" }}</strong></div>
+                <div><span class="muted">Created</span><br><strong>{{ ticket.created_at|date:"M j, Y · H:i" }}</strong></div>
+                <div><span class="muted">Last updated</span><br><strong>{{ ticket.updated_at|timesince }} ago</strong></div>
+                {% if ticket.resolution_due_at %}<div><span class="muted">Resolution deadline</span><br><strong class="{% if sla_overdue %}sla-overdue{% else %}sla-ok{% endif %}">{{ ticket.resolution_due_at|date:"M j, Y · H:i" }}</strong></div>{% endif %}
+            </div>
+        </section>
+    </aside>
 </div>
 {% endblock %}

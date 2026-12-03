@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}User management · SupportFlow{% endblock %}
+{% block breadcrumb %}User management{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Administration</div><h1>User management</h1><p>Create support accounts, assign roles, and manage team membership.</p></div></div>
+{% if role_form.errors %}<div class="message error">{{ role_form.errors }}</div>{% endif %}
+{% if membership_form.errors %}<div class="message error">{{ membership_form.errors }}</div>{% endif %}
+<div class="detail-grid">
+    <section class="card form-card"><h2 style="margin-top:0">Create a user</h2><form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="create">
+        {% for field in create_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}{% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+        <button class="button" type="submit">Create account</button>
+    </form></section>
+    <section class="card form-card"><h2 style="margin-top:0">Add a team member</h2><form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="membership">
+        {% for field in membership_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+        <button class="button button-secondary" type="submit">Add membership</button>
+    </form></section>
+</div>
+<section class="card section-card" style="margin-top:18px"><div class="section-head"><div><h2>Accounts</h2><p>Role changes take effect immediately across web and API access.</p></div><span class="role-chip">{{ users|length }} users</span></div>
+    <div class="table-wrap"><table><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Teams</th><th>Account</th><th></th></tr></thead><tbody>
+    {% for member in users %}<tr>
+        <td><strong>{{ member.get_full_name|default:member.username }}</strong><div class="ticket-id">@{{ member.username }}</div></td>
+        <td>{{ member.email|default:"—" }}</td>
+        <td><form method="post" style="display:flex;gap:6px;align-items:center">{% csrf_token %}<input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{ member.id }}"><select name="role" aria-label="Role for {{ member.username }}" style="height:32px;min-width:120px;padding:0 7px;border:1px solid var(--line);border-radius:6px">{% for value,label in role_choices %}<option value="{{ value }}" {% if member.profile.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-small button-secondary" type="submit">Save</button></form></td>
+        <td>{% for membership in member.team_memberships.all %}<span class="role-chip">{{ membership.team.name }}{% if membership.is_lead %} · Lead{% endif %}</span> {% empty %}<span class="muted">—</span>{% endfor %}</td>
+        <td>{% if member.is_active %}<span class="badge status-resolved">Active</span>{% else %}<span class="badge status-closed">Disabled</span>{% endif %}</td>
+        <td>{% if member.is_superuser or member.id == request.user.id %}<span class="muted">Protected</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="account_status"><input type="hidden" name="user_id" value="{{ member.id }}">{% if member.is_active %}<input type="hidden" name="active" value="false"><button class="button button-danger button-small" type="submit">Deactivate</button>{% else %}<input type="hidden" name="active" value="true"><button class="button button-secondary button-small" type="submit">Activate</button>{% endif %}</form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="empty-state">No users found.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+<section class="card section-card"><div class="section-head"><div><h2>Team memberships</h2><p>Remove access to a team without deleting account or ticket history.</p></div></div><div class="table-wrap"><table><thead><tr><th>Team</th><th>Member</th><th>Role</th><th></th></tr></thead><tbody>
+    {% for membership in memberships %}<tr><td>{{ membership.team.name }}</td><td>{{ membership.user.get_full_name|default:membership.user.username }}</td><td>{% if membership.is_lead %}Team lead{% else %}Member{% endif %}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_membership"><input type="hidden" name="membership_id" value="{{ membership.pk }}"><button class="button button-danger button-small" type="submit">Remove</button></form></td></tr>{% empty %}<tr><td colspan="4" class="empty-state">No team memberships yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}
